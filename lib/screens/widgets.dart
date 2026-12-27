@@ -342,3 +342,400 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+
+/// Bottom sheet that always stays clear of the phone's navigation bar, so the last items can be reached and scrolled to.
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool showDragHandle = false,
+  bool useSafeArea = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  Color? backgroundColor,
+  ShapeBorder? shape,
+  BoxConstraints? constraints,
+  Clip? clipBehavior,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    showDragHandle: showDragHandle,
+    useSafeArea: useSafeArea,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    backgroundColor: backgroundColor,
+    shape: shape,
+    constraints: constraints,
+    clipBehavior: clipBehavior,
+    builder: (c) => SafeArea(top: false, child: builder(c)),
+  );
+}
+
+class _Picked<T> {
+  final T? value;
+  const _Picked(this.value);
+}
+
+class PickField<T> extends StatelessWidget {
+  final T? value;
+  final InputDecoration decoration;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final VoidCallback? onClear; // when set and a value is chosen, an x button clears it (for optional fields)
+  final bool isExpanded; // kept for easy switching from DropdownButtonFormField; the field is always full width
+
+  const PickField({
+    super.key,
+    this.value,
+    this.decoration = const InputDecoration(),
+    required this.items,
+    this.onChanged,
+    this.onClear,
+    this.isExpanded = true,
+  });
+
+  static String labelOf<T>(DropdownMenuItem<T> i) {
+    final c = i.child;
+    if (c is Text) return c.data ?? c.textSpan?.toPlainText() ?? '';
+    return '';
+  }
+
+  Future<void> _open(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showAppSheet<_Picked<T>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _PickSheet<T>(
+        title: decoration.labelText ?? 'Choose',
+        items: items,
+        value: value,
+      ),
+    );
+    if (picked != null && onChanged != null) onChanged!(picked.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final enabled = onChanged != null && items.isNotEmpty;
+    final i = items.indexWhere((e) => e.value == value);
+    final label = (decoration.labelText ?? decoration.hintText ?? 'Select').trim();
+    final pre = decoration.prefixIcon;
+    final icon = (pre is Icon && pre.icon != null) ? pre.icon! : guessPickIcon(label);
+    final helper = decoration.helperText;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SelectorCard(
+        label: label,
+        icon: icon,
+        text: i < 0 ? 'Select' : labelOf(items[i]),
+        hasValue: i >= 0,
+        enabled: enabled,
+        onTap: () => _open(context),
+        trailing: (onClear != null && i >= 0 && enabled)
+            ? IconButton(
+                tooltip: 'Clear',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 20, color: cs.onSurfaceVariant),
+                onPressed: onClear,
+              )
+            : null,
+      ),
+      if (helper != null && helper.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+          child: Text(helper, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        ),
+    ]);
+  }
+}
+
+/// Picks a sensible icon for a selector from its label, so every dropdown in the app gets the same icon tile.
+IconData guessPickIcon(String label) {
+  final l = label.toLowerCase().replaceAll('*', '').trim();
+  bool has(List<String> k) => k.any(l.contains);
+  if (has(['session', 'year'])) return Icons.calendar_month_outlined;
+  if (has(['class', 'group'])) return Icons.groups_outlined;
+  if (has(['term', 'period', 'month', 'week', 'semester', 'section', 'structure', 'level'])) return Icons.layers_outlined;
+  if (has(['subject', 'course', 'lesson', 'topic'])) return Icons.menu_book_outlined;
+  if (has(['student', 'pupil', 'child', 'parent'])) return Icons.person_outline;
+  if (has(['staff', 'teacher', 'employee', 'user', 'done by', 'role'])) return Icons.badge_outlined;
+  if (has(['gender', 'sex'])) return Icons.wc_outlined;
+  if (has(['date', 'day', 'holiday'])) return Icons.event_outlined;
+  if (has(['time'])) return Icons.schedule;
+  if (has(['paid', 'payment', 'method', 'bank', 'fee', 'amount', 'salary'])) return Icons.payments_outlined;
+  if (has(['location', 'address', 'mode'])) return Icons.location_on_outlined;
+  if (has(['design', 'template', 'theme', 'colour', 'color'])) return Icons.palette_outlined;
+  if (has(['status', 'show', 'filter', 'type', 'category', 'sort'])) return Icons.tune;
+  return Icons.arrow_drop_down_circle_outlined;
+}
+
+/// The one look for every selector in the app: a gradient icon tile in the school colour, a small label over a bold value.
+class SelectorCard extends StatelessWidget {
+  final String label, text;
+  final IconData icon;
+  final bool hasValue, enabled;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  const SelectorCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.text,
+    this.hasValue = true,
+    this.enabled = true,
+    this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final shown = label.replaceAll('*', '').trim();
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? onTap : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 58),
+            padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 230;
+              final valueStyle = t.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: wide ? 15.5 : 14.5,
+                height: 1.25,
+                color: hasValue ? cs.onSurface : cs.onSurfaceVariant,
+              );
+              final labelStyle = t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: wide ? 12.5 : 12, fontWeight: FontWeight.w500, height: 1.2);
+              final chevron = Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant);
+              if (wide) {
+                // Full-width card: tile on the left, label over value, value may use two lines.
+                return Row(children: [
+                  ColorTile(icon, color: cs.primary, size: 38),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
+                      Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: valueStyle),
+                    ]),
+                  ),
+                  if (trailing != null) trailing!,
+                  chevron,
+                ]);
+              }
+              // Half-width card: the tile and label share the top row so the value gets the whole card width.
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  ColorTile(icon, color: cs.primary, size: 30),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle)),
+                  if (trailing != null) trailing!,
+                  chevron,
+                ]),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: valueStyle),
+                ),
+              ]);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact selector card used on the redesigned screens (session / class / term pickers).
+/// Shows a small label over the chosen value, so even narrow half-width cards stay readable.
+/// Opens the same searchable picker sheet as [PickField].
+class PickCard<T> extends StatelessWidget {
+  final T? value;
+  final String label;
+  final IconData icon;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final String hint;
+
+  const PickCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.items,
+    this.value,
+    this.onChanged,
+    this.hint = 'Select',
+  });
+
+  Future<void> _open(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showAppSheet<_Picked<T>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _PickSheet<T>(title: label.replaceAll('*', '').trim(), items: items, value: value),
+    );
+    if (picked != null && onChanged != null) onChanged!(picked.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null && items.isNotEmpty;
+    final i = items.indexWhere((e) => e.value == value);
+    return SelectorCard(
+      label: label,
+      icon: icon,
+      text: i < 0 ? hint : PickField.labelOf(items[i]),
+      hasValue: i >= 0,
+      enabled: enabled,
+      onTap: () => _open(context),
+    );
+  }
+}
+
+class _PickSheet<T> extends StatefulWidget {
+  final String title;
+  final List<DropdownMenuItem<T>> items;
+  final T? value;
+  const _PickSheet({required this.title, required this.items, required this.value});
+
+  @override
+  State<_PickSheet<T>> createState() => _PickSheetState<T>();
+}
+
+class _PickSheetState<T> extends State<_PickSheet<T>> {
+  String _q = '';
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _selKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Bring the chosen item into view as soon as the list is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showSelected());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final ctx = _selKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, alignment: 0.35, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      return;
+    }
+    // The row is not built yet (long list): jump near it, then settle on it.
+    final idx = widget.items.indexWhere((e) => e.value == widget.value);
+    if (idx < 0) return;
+    final target = (idx * 62.0 - 120).clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.jumpTo(target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _selKey.currentContext;
+      if (mounted && c != null) Scrollable.ensureVisible(c, alignment: 0.35);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final q = _q.toLowerCase();
+    final shown = widget.items
+        .where((e) => q.isEmpty || PickField.labelOf<T>(e).toLowerCase().contains(q))
+        .toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+              child: Text(widget.title, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            if (widget.items.length > 7)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v.trim()),
+                  decoration: const InputDecoration(
+                    hintText: 'Search',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
+              ),
+            Flexible(
+              child: shown.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: Text('Nothing matches.')),
+                    )
+                  : ListView.builder(
+                      controller: _scroll,
+                      shrinkWrap: true,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) {
+                        final it = shown[i];
+                        final sel = it.value == widget.value;
+                        return Padding(
+                          key: sel ? _selKey : null,
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: sel
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => Navigator.of(context).pop(_Picked<T>(it.value)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                child: Row(children: [
+                                  Expanded(
+                                    child: Text(
+                                      PickField.labelOf<T>(it),
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                                        color: sel ? cs.onPrimaryContainer : cs.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  if (sel) Icon(Icons.check_circle, color: cs.primary),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
