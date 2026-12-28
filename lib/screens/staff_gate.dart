@@ -219,6 +219,8 @@ class StaffHome extends ConsumerWidget {
               ),
             ),
           )
+        if (ref.watch(stationProvider).valueOrNull != null)
+          _card(context, Icons.swap_horiz, 'Switch exam', 'Run a different saved exam on this device', () => const StationSetupScreen())
         else
           _card(context, Icons.play_circle_outline, 'Start offline exam', 'Turn this device into an exam station for a saved exam', () => const StationSetupScreen()),
         _card(context, Icons.offline_pin_outlined, 'Offline exams on this device', 'Saved exams and finished exams waiting to be sent', () => const CbtDeviceOfflineScreen()),
