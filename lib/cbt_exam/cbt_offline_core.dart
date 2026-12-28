@@ -87,6 +87,44 @@ String? _decryptJob(List<String> args) {
   }
 }
 
+/// Typed answers (same rules as the server): lower case, single spaces, no full stop or comma at the ends.
+String cbtNormText(String s) {
+  var t = s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  while (t.isNotEmpty && ' .,;:!?'.contains(t[0])) {
+    t = t.substring(1);
+  }
+  while (t.isNotEmpty && ' .,;:!?'.contains(t[t.length - 1])) {
+    t = t.substring(0, t.length - 1);
+  }
+  return t;
+}
+
+/// The number at the start of what was typed (3,5 and 3.5 both work, a unit after it is ignored), or null.
+double? cbtParseNum(String s) {
+  final t = s.replaceAll(' ', '');
+  final th = RegExp(r'^[+-]?\d{1,3}(,\d{3})+(\.\d+)?').firstMatch(t);
+  if (th != null) return double.tryParse(th.group(0)!.replaceAll(',', ''));
+  final m = RegExp(r'^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?').firstMatch(t.replaceAll(',', '.'));
+  return m == null ? null : double.tryParse(m.group(0)!);
+}
+
+/// Does what the student typed satisfy the rule {style: text|num, accept: [...], margin}?
+bool cbtTypedMatch(Map<String, dynamic> rule, String given) {
+  if (given.trim().isEmpty) return false;
+  final accept = [for (final a in (rule['accept'] as List? ?? const [])) '$a'];
+  if ('${rule['style']}' == 'num') {
+    final v = cbtParseNum(given);
+    final want = accept.isEmpty ? null : cbtParseNum(accept[0]);
+    final margin = (rule['margin'] as num?)?.toDouble() ?? 0;
+    return v != null && want != null && (v - want).abs() <= margin + 1e-9;
+  }
+  final g = cbtNormText(given);
+  for (final a in accept) {
+    if (g.isNotEmpty && g == cbtNormText(a)) return true;
+  }
+  return false;
+}
+
 /// The unlocked pack contents {students, questions, answers}, or null when the code is wrong.
 Future<Map<String, dynamic>?> cbtUnlockPack(Map<String, dynamic> secureBlock, String code) async {
   final txt = await compute(_decryptJob, [jsonEncode(secureBlock), code]);
@@ -226,6 +264,8 @@ class CbtOfflineRun {
   final Map<int, String>? correct; // real letters; only when the admin allowed students to see results
   final int startedEpoch;
   final Map<int, Map<String, String>> perm = {}; // question id -> shown letter -> real letter
+  final Map<int, Map<String, dynamic>> typedRule = {}; // typed-answer questions: id -> rule (only when results are shown)
+  final Set<int> typedIds = {}; // typed-answer questions on this paper
   int elapsedAtResume; // seconds already used when this run was (re)opened
   final int resumedAtEpoch;
   Map<int, String> savedAnswers = {};
@@ -259,12 +299,23 @@ class CbtOfflineRun {
     final shuffleQ = exam['shuffle_q'] == true;
     final shuffleO = exam['shuffle_o'] == true;
     final out = <Map<String, dynamic>>[];
+    final tr = secure['typed'];
+    if (tr is Map) {
+      for (final e in tr.entries) {
+        typedRule[int.parse('${e.key}')] = Map<String, dynamic>.from(e.value as Map);
+      }
+    }
     for (final s in subjects) {
       final sid = (s['id'] as num).toInt();
       final list = questions.where((q) => (q['subject_id'] as num).toInt() == sid).toList();
       if (shuffleQ) list.shuffle(Random(seed ^ sid));
       for (final q in list) {
         final qid = (q['id'] as num).toInt();
+        if ('${q['type']}' == 'typed') {
+          typedIds.add(qid);
+          out.add({'id': qid, 'subject_id': sid, 'subject': q['subject'], 'q': q['q'], 'type': 'typed', 'hint': q['hint'], 'options': {'A': '', 'B': '', 'C': '', 'D': ''}});
+          continue;
+        }
         final opts = Map<String, dynamic>.from(q['options'] as Map);
         final letters = ['A', 'B', 'C', 'D'].where((k) => '${opts[k]}'.trim().isNotEmpty).toList();
         final order = List<String>.from(letters);
@@ -339,6 +390,14 @@ class CbtOfflineRun {
       final row = per.putIfAbsent(sid, () => {'subject': '${q['subject']}', 'correct': 0, 'total': 0});
       row['total'] = (row['total'] as int) + 1;
       total++;
+      if (typedIds.contains(qid)) {
+        final rule = typedRule[qid];
+        if (rule != null && cbtTypedMatch(rule, shown[qid] ?? '')) {
+          row['correct'] = (row['correct'] as int) + 1;
+          ok++;
+        }
+        continue;
+      }
       final real = perm[qid]?[shown[qid] ?? ''];
       if (real != null && real == c[qid]) {
         row['correct'] = (row['correct'] as int) + 1;
@@ -352,6 +411,10 @@ class CbtOfflineRun {
   Future<void> finish(Map<int, String> shown, int warnings, int elapsed, String endedBy) async {
     final real = <String, String>{};
     for (final e in shown.entries) {
+      if (typedIds.contains(e.key)) {
+        if (e.value.trim().isNotEmpty) real['${e.key}'] = e.value.trim();
+        continue;
+      }
       final r = perm[e.key]?[e.value];
       if (r != null) real['${e.key}'] = r;
     }

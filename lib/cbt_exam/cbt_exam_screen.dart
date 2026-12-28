@@ -63,6 +63,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   List<Map<String, dynamic>> _subjects = [];
   List<Map<String, dynamic>> _questions = [];
   final Map<int, String> _answers = {};
+  final TextEditingController _typedCtl = TextEditingController(); // the box for a typed-answer question
+  int _typedFor = -1; // the question the box currently shows
   final Map<int, String> _pending = {}; // not yet confirmed by the server
   int _subject = 0; // index into _subjects
   int _index = 0; // index inside the subject's questions
@@ -101,6 +103,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     _returnTimer?.cancel();
     _tick?.cancel();
     _flushTimer?.cancel();
+    _typedCtl.dispose();
     _unlockScreen();
     super.dispose();
   }
@@ -228,7 +231,11 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       for (final e in ((m['a'] as Map?) ?? const {}).entries) {
         final id = int.tryParse('${e.key}');
         if (id != null && valid.contains(id)) {
-          _answers[id] = '${e.value}';
+          if ('${e.value}'.isEmpty) {
+            _answers.remove(id); // a typed answer that was cleared
+          } else {
+            _answers[id] = '${e.value}';
+          }
           _pending[id] = '${e.value}';
         }
       }
@@ -310,6 +317,49 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     if (_subjects.isEmpty) return _questions;
     final id = (_subjects[_subject]['id'] as num).toInt();
     return _questions.where((q) => (q['subject_id'] as num).toInt() == id).toList();
+  }
+
+  /// A typed answer: the text is the answer. Empty text clears it.
+  void _typed(int qid, String v) {
+    final empty = v.trim().isEmpty;
+    setState(() {
+      if (empty) {
+        _answers.remove(qid);
+      } else {
+        _answers[qid] = v;
+      }
+      _pending[qid] = empty ? '' : v;
+    });
+    if (_off) {
+      _pending.clear();
+      widget.offline!.notePick(qid, _elapsedOff());
+      _saveOffline();
+      return;
+    }
+    _flushTimer?.cancel();
+    _flushTimer = Timer(const Duration(milliseconds: 700), _flush);
+    _savePending();
+  }
+
+  Widget _typedField(int qid, Map q) {
+    if (_typedFor != qid) {
+      _typedFor = qid;
+      _typedCtl.text = _answers[qid] ?? '';
+    }
+    final isNum = '${q['hint']}' == 'number';
+    return TextField(
+      controller: _typedCtl,
+      maxLength: 120,
+      autocorrect: false,
+      enableSuggestions: false,
+      keyboardType: isNum ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: isNum ? 'Type your answer (a number)' : 'Type your answer',
+        border: const OutlineInputBorder(),
+        counterText: '',
+      ),
+      onChanged: (v) => _typed(qid, v),
+    );
   }
 
   void _pick(int qid, String opt) {
@@ -529,6 +579,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   /// Keyboard (tablets with a keyboard): N / right arrow next, P / left arrow previous, A to D (or 1 to 4) answer, S submit.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent || _submitting || _done || !_started) return KeyEventResult.ignored;
+    final fc = FocusManager.instance.primaryFocus?.context; // typing in an answer box never triggers a shortcut
+    if (fc != null && (fc.widget is EditableText || fc.findAncestorWidgetOfExactType<EditableText>() != null)) return KeyEventResult.ignored;
     final hw = HardwareKeyboard.instance;
     if (hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) return KeyEventResult.ignored;
     final k = e.logicalKey;
@@ -696,6 +748,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                 : ListView(padding: const EdgeInsets.all(16), children: [
                     Text(_plain('${q['q']}'), style: t.titleMedium?.copyWith(height: 1.4)),
                     const SizedBox(height: 18),
+                    if ('${q['type']}' == 'typed') _typedField(qid, q),
                     for (final k in const ['A', 'B', 'C', 'D'])
                       if (_plain('${(q['options'] as Map)[k]}').isNotEmpty)
                         Padding(
