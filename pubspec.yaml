@@ -18,6 +18,7 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   path_provider: ^2.1.5
   kiosk_mode: ^0.10.0
+  file_picker: ^8.1.6
 
 dev_dependencies:
   flutter_test:

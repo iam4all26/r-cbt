@@ -5,6 +5,7 @@ import '../cbt_exam/cbt_activity_screen.dart';
 import '../cbt_exam/cbt_offline_ui.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'cbt_images_screen.dart';
 import 'cbt_screens.dart';
 import 'station.dart';
 import 'widgets.dart';
@@ -190,6 +191,7 @@ class StaffHome extends ConsumerWidget {
         const SizedBox(height: 18),
         _card(context, Icons.computer, 'CBT exams', 'Create exams, add questions, rules, monitor and offline packs', () => const CbtExamsScreen()),
         _card(context, Icons.event, 'CBT schedule', 'Exam dates, times and availability', () => const CbtScheduleScreen()),
+        _card(context, Icons.image_outlined, 'Question pictures', 'Upload graphs and diagrams for questions and options', () => const CbtImagesScreen()),
         _card(context, Icons.history, 'CBT activity', 'Who did what in CBT, and when', () => const CbtActivityScreen()),
         if (ref.watch(stationProvider).valueOrNull != null)
           Card(

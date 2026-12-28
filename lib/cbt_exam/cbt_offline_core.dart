@@ -266,6 +266,7 @@ class CbtOfflineRun {
   final Map<int, Map<String, String>> perm = {}; // question id -> shown letter -> real letter
   final Map<int, Map<String, dynamic>> typedRule = {}; // typed-answer questions: id -> rule (only when results are shown)
   final Set<int> typedIds = {}; // typed-answer questions on this paper
+  final Map<String, String> images = {}; // picture id -> base64 JPEG, from the locked pack
   int elapsedAtResume; // seconds already used when this run was (re)opened
   final int resumedAtEpoch;
   Map<int, String> savedAnswers = {};
@@ -299,6 +300,12 @@ class CbtOfflineRun {
     final shuffleQ = exam['shuffle_q'] == true;
     final shuffleO = exam['shuffle_o'] == true;
     final out = <Map<String, dynamic>>[];
+    final im = secure['images'];
+    if (im is Map) {
+      for (final e in im.entries) {
+        images['${e.key}'] = '${e.value}';
+      }
+    }
     final tr = secure['typed'];
     if (tr is Map) {
       for (final e in tr.entries) {

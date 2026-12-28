@@ -225,6 +225,18 @@ class AppController extends Notifier<AppState> {
     state = AppState(phase: Phase.ready, school: school);
   }
 
+  /// The staff token, for loading protected pictures (an Authorization header).
+  String? get staffToken => _token;
+
+  /// Sends a picture with the staff token (multipart).
+  Future<dynamic> authedUpload(String path, {required String fileField, required List<int> bytes, required String filename, Map<String, String> fields = const {}}) async {
+    final school = state.school;
+    if (school == null || _token == null) {
+      throw ApiException(401, 'unauthenticated', 'Please sign in.');
+    }
+    return _api.upload(school.apiBase, path, fileField: fileField, bytes: bytes, filename: filename, fields: fields, token: _token);
+  }
+
   /// A request that carries the staff token. A rejected token signs the staff member out.
   Future<dynamic> authed(String method, String path, {Map<String, dynamic>? query, Map<String, dynamic>? body}) async {
     final school = state.school;

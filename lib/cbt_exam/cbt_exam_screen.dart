@@ -319,6 +319,56 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     return _questions.where((q) => (q['subject_id'] as num).toInt() == id).toList();
   }
 
+  /// Question or option text with its pictures ([img:12]). Tap a picture to enlarge it.
+  Widget _rich(String raw, TextStyle? style) {
+    final text = _plain(raw);
+    final re = RegExp(r'\[img:(\d{1,9})\]');
+    if (!re.hasMatch(text)) return Text(text, style: style);
+    final kids = <Widget>[];
+    var pos = 0;
+    for (final m in re.allMatches(text)) {
+      final before = text.substring(pos, m.start).trim();
+      if (before.isNotEmpty) kids.add(Text(before, style: style));
+      kids.add(_picture(int.parse(m.group(1)!)));
+      pos = m.end;
+    }
+    final tail = text.substring(pos).trim();
+    if (tail.isNotEmpty) kids.add(Text(tail, style: style));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: kids);
+  }
+
+  Widget _picture(int id) {
+    final off = widget.offline;
+    Widget img;
+    if (off != null) {
+      final b64 = off.images['$id'];
+      if (b64 == null) return const SizedBox.shrink();
+      img = Image.memory(base64Decode(b64), fit: BoxFit.contain, gaplessPlayback: true);
+    } else {
+      final url = '${widget.base}cbtx/image?token=$_token&device_id=${widget.deviceId}&id=$id';
+      img = Image.network(
+        url,
+        fit: BoxFit.contain,
+        loadingBuilder: (c, child, p) => p == null ? child : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+        errorBuilder: (c, e, s) => const Padding(padding: EdgeInsets.all(8), child: Text('The picture could not be loaded.')),
+      );
+    }
+    return GestureDetector(
+      onTap: () => showDialog(
+        context: context,
+        builder: (c) => Dialog(
+          insetPadding: const EdgeInsets.all(8),
+          backgroundColor: Colors.white,
+          child: GestureDetector(onTap: () => Navigator.pop(c), child: InteractiveViewer(minScale: 1, maxScale: 5, child: img)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 260), child: img),
+      ),
+    );
+  }
+
   /// A typed answer: the text is the answer. Empty text clears it.
   void _typed(int qid, String v) {
     final empty = v.trim().isEmpty;
@@ -746,7 +796,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
             child: _wideWrap(list, q == null
                 ? const Center(child: Text('No questions in this subject.'))
                 : ListView(padding: const EdgeInsets.all(16), children: [
-                    Text(_plain('${q['q']}'), style: t.titleMedium?.copyWith(height: 1.4)),
+                    _rich('${q['q']}', t.titleMedium?.copyWith(height: 1.4)),
                     const SizedBox(height: 18),
                     if ('${q['type']}' == 'typed') _typedField(qid, q),
                     for (final k in const ['A', 'B', 'C', 'D'])
@@ -770,7 +820,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                                   child: Text(k, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _answers[qid] == k ? cs.onPrimary : cs.onSurface)),
                                 ),
                                 const SizedBox(width: 12),
-                                Expanded(child: Text(_plain('${(q['options'] as Map)[k]}'), style: t.bodyLarge)),
+                                Expanded(child: _rich('${(q['options'] as Map)[k]}', t.bodyLarge)),
                               ]),
                             ),
                           ),
