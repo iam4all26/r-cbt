@@ -218,7 +218,7 @@ class StaffHome extends ConsumerWidget {
                 child: const Text('End'),
               ),
             ),
-          )
+          ),
         if (ref.watch(stationProvider).valueOrNull != null)
           _card(context, Icons.swap_horiz, 'Switch exam', 'Run a different saved exam on this device', () => const StationSetupScreen())
         else
