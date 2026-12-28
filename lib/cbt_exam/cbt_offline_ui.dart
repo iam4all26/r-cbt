@@ -10,6 +10,7 @@ import '../core/state.dart';
 import '../screens/widgets.dart';
 import 'cbt_exam_screen.dart';
 import 'cbt_offline_core.dart';
+import '../screens/staff_gate.dart';
 
 /// This phone's exam device id (the same one the online exam uses) and a short name for it.
 ({String id, String label}) cbtDeviceInfo(WidgetRef ref) {
@@ -314,9 +315,20 @@ class _CbtOfflineStartState extends ConsumerState<CbtOfflineStartScreen> {
       final paper = run.buildPaper(_secure!);
       await run.saveProgress(run.savedAnswers, run.savedWarnings, run.elapsedAtResume);
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => CbtExamScreen(start: paper, base: _base, deviceId: dev.id, title: '${_exam['title']}', autoSubmit: _exam['auto_submit'] != false, offline: run, next: () => CbtOfflineStartScreen(pack: widget.pack)),
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CbtExamScreen(start: paper, base: _base, deviceId: dev.id, title: '${_exam['title']}', autoSubmit: _exam['auto_submit'] != false, offline: run),
       ));
+      if (!mounted) return;
+      // back from the exam: a clean registration box for the next student
+      _reg.clear();
+      setState(() {
+        _stu = null;
+        _busy = false;
+        _error = null;
+        _status = null;
+        _already = false;
+        _resume = false;
+      });
     } catch (e) {
       await cbtReleaseLock();
       if (!mounted) return;
@@ -335,12 +347,25 @@ class _CbtOfflineStartState extends ConsumerState<CbtOfflineStartScreen> {
     final locked = _secure == null;
     final confirm = _stu != null;
     return PopScope(
-      canPop: !confirm,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && confirm) setState(() => _stu = null);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(confirm ? 'Confirm your details' : '${_exam['title']}')),
+        appBar: AppBar(
+          title: Text(confirm ? 'Confirm your details' : (ref.watch(appProvider).school?.name ?? 'Exam'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          automaticallyImplyLeading: false,
+          actions: [
+            if (!confirm)
+              IconButton(
+                tooltip: 'Staff',
+                iconSize: 20,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffGate())),
+              ),
+          ],
+        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -386,7 +411,7 @@ class _CbtOfflineStartState extends ConsumerState<CbtOfflineStartScreen> {
 
   List<Widget> _regView(ColorScheme cs, TextTheme t) => [
         const SizedBox(height: 8),
-        Icon(Icons.badge_outlined, size: 52, color: cs.primary),
+        Center(child: SchoolLogo(url: ref.watch(appProvider).school?.logoUrl, size: 72)),
         const SizedBox(height: 12),
         Text('Take your exam', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),

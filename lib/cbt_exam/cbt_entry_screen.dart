@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
 import 'cbt_exam_screen.dart';
-import 'cbt_offline_ui.dart';
+import 'cbt_offline_core.dart';
 import '../screens/staff_gate.dart';
 
 /// Where a student takes a CBT exam, before (and without) signing in:
@@ -29,15 +30,26 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
   String _label = 'Phone';
   String? _status; // shown while we wait for the screen lock
 
+  Timer? _sendTimer;
+
+  /// Finished offline exams are sent in the background; students are never told about it.
+  void _silentSend() {
+    final b = _base;
+    if (b.isNotEmpty) cbtOfflineSync(ref.read(apiProvider), b).catchError((_) => const CbtSyncSummary(0, 0, 0, null));
+  }
+
   @override
   void initState() {
     super.initState();
+    _silentSend();
+    _sendTimer = Timer.periodic(const Duration(seconds: 40), (_) => _silentSend());
     _device = _deviceId();
     _label = 'Android device ${_device.substring(0, 4).toUpperCase()}';
   }
 
   @override
   void dispose() {
+    _sendTimer?.cancel();
     _reg.dispose();
     _code.dispose();
     super.dispose();
@@ -234,8 +246,6 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
         icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
         label: const Text('Continue'),
       ),
-      const SizedBox(height: 24),
-      const CbtOfflineSection(),
     ];
   }
 

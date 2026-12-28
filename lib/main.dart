@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'cbt_exam/cbt_entry_screen.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
 import 'screens/school_screen.dart';
+import 'screens/station.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,7 @@ class CbtApp extends ConsumerWidget {
         home = const SchoolScreen();
         break;
       case Phase.ready:
-        home = const CbtEntryScreen();
+        home = const StudentRoot();
         break;
     }
     return MaterialApp(

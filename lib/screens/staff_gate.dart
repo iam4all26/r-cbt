@@ -6,6 +6,7 @@ import '../cbt_exam/cbt_offline_ui.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'cbt_screens.dart';
+import 'station.dart';
 import 'widgets.dart';
 
 /// The staff side (admin and ICT officer). Students never see this: it opens from the small icon on the exam page.
@@ -190,6 +191,36 @@ class StaffHome extends ConsumerWidget {
         _card(context, Icons.computer, 'CBT exams', 'Create exams, add questions, rules, monitor and offline packs', () => const CbtExamsScreen()),
         _card(context, Icons.event, 'CBT schedule', 'Exam dates, times and availability', () => const CbtScheduleScreen()),
         _card(context, Icons.history, 'CBT activity', 'Who did what in CBT, and when', () => const CbtActivityScreen()),
+        if (ref.watch(stationProvider).valueOrNull != null)
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            color: cs.primaryContainer,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: Icon(Icons.play_circle_outline, color: cs.primary),
+              title: Text('Offline exam running: ${ref.watch(stationProvider).valueOrNull!.title}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Students on this device see only the registration number box.'),
+              trailing: FilledButton(
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: const Text('End the offline exam on this device?'),
+                      content: const Text('The device goes back to the normal online exam form. Finished exams stay on the device and are sent when it is online.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('End')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await ref.read(stationProvider.notifier).end();
+                },
+                child: const Text('End'),
+              ),
+            ),
+          )
+        else
+          _card(context, Icons.play_circle_outline, 'Start offline exam', 'Turn this device into an exam station for a saved exam', () => const StationSetupScreen()),
         _card(context, Icons.offline_pin_outlined, 'Offline exams on this device', 'Saved exams and finished exams waiting to be sent', () => const CbtDeviceOfflineScreen()),
         const SizedBox(height: 8),
         OutlinedButton.icon(
