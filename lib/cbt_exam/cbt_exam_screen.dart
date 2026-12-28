@@ -691,7 +691,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
               child: Text('Warnings: $_warnings of $_maxWarnings', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.deepOrange)),
             ),
           Expanded(
-            child: q == null
+            child: _wideWrap(list, q == null
                 ? const Center(child: Text('No questions in this subject.'))
                 : ListView(padding: const EdgeInsets.all(16), children: [
                     Text(_plain('${q['q']}'), style: t.titleMedium?.copyWith(height: 1.4)),
@@ -722,7 +722,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                             ),
                           ),
                         ),
-                  ]),
+                  ])),
           ),
           if (_pending.isNotEmpty)
             Padding(
@@ -734,7 +734,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('Keyboard: A to D answer  |  N next  |  P previous  |  S submit', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ),
-          Padding(
+          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
@@ -775,11 +775,49 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                 ),
               ),
             ]),
-          ),
+          ))),
         ]),
       ),
       ),
     );
+  }
+
+  /// Tablets and Chromebooks: the question sits in a readable column, and from 900 px wide a side panel shows all the question numbers.
+  Widget _wideWrap(List<Map<String, dynamic>> list, Widget body) {
+    final w = MediaQuery.of(context).size.width;
+    if (w < 700) return body;
+    final col = Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: w >= 900 ? 820 : 760), child: body));
+    if (w < 900) return col;
+    final cs = Theme.of(context).colorScheme;
+    return Row(children: [
+      Expanded(child: col),
+      Container(width: 1, color: cs.outlineVariant),
+      SizedBox(
+        width: 280,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Text('Questions', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < list.length; i++)
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _index = i),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _answers.containsKey((list[i]['id'] as num).toInt()) ? cs.primary : Colors.transparent,
+                    border: Border.all(color: i == _index ? Colors.orange : cs.outline, width: i == _index ? 2.5 : 1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: _answers.containsKey((list[i]['id'] as num).toInt()) ? cs.onPrimary : cs.onSurface)),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    ]);
   }
 
   Widget _endedView() {
