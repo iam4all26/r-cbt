@@ -833,10 +833,10 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
         const SizedBox(height: 20),
         Icon(Icons.check_circle, size: 72, color: Colors.green.shade600),
         const SizedBox(height: 14),
-        Text('Exam submitted', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Text('Submission Successful', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (r == null)
-          Text('Thank you. You may now leave.', textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
+          Text('Your examination has been submitted successfully.\nThank you. Please leave your seat quietly.', textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: cs.onSurfaceVariant, height: 1.5))
         else ...[
           Text('${r['correct']} out of ${r['total']}', textAlign: TextAlign.center, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
           const SizedBox(height: 14),
@@ -847,8 +847,6 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
               trailing: Text('${s['correct']} / ${s['total']}', style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
         ],
-        const SizedBox(height: 28),
-        Text('Next student in $_returnIn', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       ]),
     );
   }
