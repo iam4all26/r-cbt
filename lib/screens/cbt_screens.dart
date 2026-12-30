@@ -9,6 +9,7 @@ import '../cbt_exam/cbt_offline_ui.dart';
 import '../cbt_exam/cbt_activity_screen.dart';
 import '../cbt_exam/cbt_report_screen.dart';
 import 'cbt_question_edit.dart';
+import 'cbt_review_screen.dart';
 import 'widgets.dart';
 
 /// Standard header: back tile, title, subtitle and a large faint icon.
@@ -296,6 +297,7 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
               if (e['scheduled'] == true) TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtMonitorScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.monitor_heart_outlined, size: 18), label: const Text('Monitor')),
               if (e['scheduled'] == true) TextButton.icon(onPressed: () => showCbtOfflineSheet(context, examId: (e['id'] as num).toInt(), title: '${e['title']}'), icon: const Icon(Icons.cloud_download_outlined, size: 18), label: const Text('Offline')),
               if (e['scheduled'] == true) TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtReportScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.insights_outlined, size: 18), label: const Text('Report')),
+              TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtReviewScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.fact_check_outlined, size: 18), label: const Text('Answers')),
               TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtActivityScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.history, size: 18), label: const Text('Activity')),
               TextButton.icon(onPressed: () => showCbtRulesSheet(context, examId: (e['id'] as num).toInt(), title: '${e['title']}'), icon: const Icon(Icons.rule, size: 18), label: const Text('Rules')),
               TextButton.icon(onPressed: () => e['locked'] == true ? _lockedInfo() : _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
