@@ -17,6 +17,8 @@ class FileExportButton extends ConsumerStatefulWidget {
   final bool enabled;
   final String label;
   final Color? color;
+  /// Name of the field in the server answer that holds the file (base64): `file` for CSV and Excel, `pdf` for PDFs.
+  final String field;
   const FileExportButton({
     super.key,
     required this.path,
@@ -28,6 +30,7 @@ class FileExportButton extends ConsumerStatefulWidget {
     this.enabled = true,
     this.label = 'Excel',
     this.color,
+    this.field = 'file',
   });
 
   @override
@@ -47,7 +50,7 @@ class _FileExportButtonState extends ConsumerState<FileExportButton> {
         fileName: '${d['filename']}',
         type: FileType.custom,
         allowedExtensions: [widget.extension],
-        bytes: Uint8List.fromList(base64Decode('${d['file']}')),
+        bytes: Uint8List.fromList(base64Decode('${d[widget.field]}')),
       );
       if (saved == null) err = 'Not saved.';
     } on ApiException catch (e) {

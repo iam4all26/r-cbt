@@ -215,6 +215,17 @@ class _CbtReportScreenState extends ConsumerState<CbtReportScreen> {
         title: Text('Report: ${widget.title}'),
         actions: [
           FileExportButton(
+            path: 'cbt/report/pdf',
+            query: () => {'exam_id': widget.examId},
+            dialogTitle: 'Save CBT report PDF',
+            extension: 'pdf',
+            field: 'pdf',
+            icon: Icons.picture_as_pdf_outlined,
+            tooltip: 'Save as PDF',
+            label: 'PDF',
+            enabled: _d != null,
+          ),
+          FileExportButton(
             path: 'cbt/report',
             query: () => {'exam_id': widget.examId, 'format': 'csv'},
             dialogTitle: 'Save CBT report',
